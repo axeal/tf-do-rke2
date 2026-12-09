@@ -1,5 +1,14 @@
 #!/bin/bash
 set -x
+export semver2_version=1.0.5
+
+if [ `command -v curl` ]; then
+  curl -sLf https://github.com/Ariel-Rodriguez/sh-semversion-2/archive/refs/tags/v$semver2_version.tar.gz | tar xvfz - -C /usr/bin --strip-components=1 sh-semversion-2-$semver2_version/semver2.sh && \
+    chmod +x /usr/bin/semver2.sh
+elif [ `command -v wget` ]; then
+  wget -qO- https://github.com/Ariel-Rodriguez/sh-semversion-2/archive/refs/tags/v$semver2_version.tar.gz | tar xvfz - -C /usr/bin --strip-components=1 sh-semversion-2-$semver2_version/semver2.sh && \
+    chmod +x /usr/bin/semver2.sh
+fi
 
 # Create shell profile file with RKE2 environment variables,
 # kubectl bash completion and alias
@@ -20,6 +29,26 @@ token: "${token}"
 tls-san:
   - ${lb_ip}
 EOF
+
+RKE2_1_36_0_COMPARISON=$(semver2.sh ${rke2_version} v1.36)
+LESS_THAN=-1
+GREATER_THAN=1
+EQUAL_TO=0
+
+if [ -n "${ingress_controller}" ]; then
+  # User has specified an ingress controller, set it in the config file and environment variable
+  echo "ingress-controller: ${ingress_controller}" >> /etc/rancher/rke2/config.yaml
+  INGRESS_CONTROLLER="${ingress_controller}"
+else
+  # User has not specified an ingress controller, determine default based on RKE2 version
+  if [ $RKE2_1_36_0_COMPARISON = $GREATER_THAN ] || [ $RKE2_1_36_0_COMPARISON = $EQUAL_TO ]; then
+    # RKE2 version is 1.36 or greater
+    INGRESS_CONTROLLER="traefik"
+  else
+    # RKE2 version is less than 1.36
+    INGRESS_CONTROLLER="ingress-nginx"
+  fi
+fi
 
 # If this is not the first server node, add server URL with loadbalancer IP to config file
 if [ "${count}" -gt "0" ]; then
@@ -64,10 +93,17 @@ if [ "${count}" -eq "0" ]; then
   helm repo add rancher-latest https://releases.rancher.com/server-charts/latest
   helm repo update
 
-  # wait for the rke2-ingress-nginx-controller to be ready
-  while ! /var/lib/rancher/rke2/bin/kubectl -n kube-system rollout status ds/rke2-ingress-nginx-controller; do
-    sleep 5
-  done
+  if [ $INGRESS_CONTROLLER = "traefik" ]; then
+    # wait for the DaemonSet rke2-traefik to be ready
+    while ! /var/lib/rancher/rke2/bin/kubectl -n kube-system rollout status ds/rke2-traefik; do
+      sleep 5
+    done
+  else
+    # wait for the DaemonSet rke2-ingress-nginx-controller to be ready
+    while ! /var/lib/rancher/rke2/bin/kubectl -n kube-system rollout status ds/rke2-ingress-nginx-controller; do
+      sleep 5
+    done
+  fi
 
   # Install cert-manager
   helm install cert-manager jetstack/cert-manager --namespace cert-manager --create-namespace --set installCRDs=true

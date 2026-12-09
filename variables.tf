@@ -53,3 +53,12 @@ variable "rancher_version" {
 variable "admin_password" {
   default = "adminadminadmin"
 }
+
+variable "ingress_controller" {
+  default = ""
+
+  validation {
+    condition     = contains(["", "ingress-nginx", "traefik"], var.ingress_controller)
+    error_message = "ingress_controller must be empty, ingress-nginx, or traefik."
+  }
+}

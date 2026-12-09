@@ -37,6 +37,10 @@ user = "root"
 # Chart repository for the rancher prime chart, falls back to rancher-latest
 rancher_chart_repo = ""
 
+# Ingress controller for the RKE2 cluster. Leave empty to use the RKE2 default (ingress-nginx < v1.36, traefik >= v1.36).
+# Allowed values: "", "ingress-nginx", "traefik"
+ingress_controller = ""
+
 # DigitalOcean ssh-keyid
 # ssh_keys = [ "your_key_id" ]
 # Retrieve using (max 200 keys in account): `curl -s -X GET -H "Content-Type: application/json" -H "Authorization: Bearer $DIGITALOCEAN_TOKEN" "https://api.digitalocean.com/v2/account/keys?per_page=200"  | jq -r '.ssh_keys[] | select(.name=="YOUR_KEY_NAME") | .id'`

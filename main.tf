@@ -85,6 +85,7 @@ resource "digitalocean_droplet" "server-node" {
     admin_password     = var.admin_password
     token              = random_string.cluster-token.result
     lb_ip              = digitalocean_loadbalancer.rke2-server.ip
+    ingress_controller = var.ingress_controller
   })
   ssh_keys = var.ssh_keys
   tags = [
